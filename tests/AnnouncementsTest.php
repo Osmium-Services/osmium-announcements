@@ -44,20 +44,28 @@ class AnnouncementsTest extends DatabaseTestCase
         $this->assertSame('<p>Hi there</p>', $clean);
     }
 
-    public function test_a_theme_gets_only_enabled_live_announcements_in_order(): void
+    public function test_only_the_first_live_one_in_display_order_shows(): void
+    {
+        $row = static fn(string $title, ?string $start, ?string $end): array => ['title' => $title, 'schedule_start' => $start, 'schedule_end' => $end];
+        $rows = [$row('Ended', null, '2030-01-01'), $row('First', null, null), $row('Second', null, null)];
+
+        $this->assertSame('First', AnnouncementSchedule::firstLive(rows: $rows, today: '2030-06-01')['title']);
+        $this->assertNull(AnnouncementSchedule::firstLive(rows: [$rows[0]], today: '2030-06-01'));
+    }
+
+    public function test_a_theme_gets_one_announcement_from_the_installed_table(): void
     {
         $model = new Announcement($this->db);
-        $model->create(['title' => 'Second', 'sortOrder' => 902, 'linkType' => 'url', 'linkUrl' => '/contact-us/', 'buttonText' => 'Contact'] + self::DETAILS);
-        $model->create(['title' => 'First', 'sortOrder' => 901] + self::DETAILS);
-        $model->create(['title' => 'Off', 'enabled' => false] + self::DETAILS);
-        $model->create(['title' => 'Later', 'scheduleStart' => '2999-01-01'] + self::DETAILS);
+        $model->create(['title' => 'Winner', 'sortOrder' => 0, 'linkType' => 'url', 'linkUrl' => '/contact-us/'] + self::DETAILS);
+        $this->db->query('UPDATE ' . $this->db->tablePrefix() . 'announcements SET enabled = 0 WHERE title <> :title');
+        $this->db->bind(param: ':title', value: 'Winner');
+        $this->db->execute();
 
         AnnouncementAdminBar::forgetShown();
-        $live = (new Announcements($this->db))->active(today: '2030-06-01');
-        $titles = \array_values(\array_intersect(\array_column($live, 'title'), ['First', 'Second', 'Off', 'Later']));
+        $current = (new Announcements($this->db))->current(today: '2030-06-01');
 
-        $this->assertSame(['First', 'Second'], $titles);
-        $this->assertSame('/contact-us/', \array_column($live, 'url', 'title')['Second']);
+        $this->assertSame('Winner', $current['title']);
+        $this->assertSame('/contact-us/', $current['url']);
         $this->assertTrue(AnnouncementAdminBar::wasShown());
     }
 }

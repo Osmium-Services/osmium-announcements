@@ -33,7 +33,9 @@ class AnnouncementsController extends AdminController
         $this->data['admin']['isAdmin'] = $this->isAdmin();
         $this->data['admin']['lists'] = require __DIR__ . '/../lists/announcements.php';
         $this->data['admin']['activeEditors'] = $this->activeEditors(self::RECORD_TYPE);
-        $this->data['admin']['announcements'] = \array_map(fn(array $row): array => $this->formatItem(row: $row, today: $today), $model->listAll());
+        $showing = AnnouncementSchedule::firstLive(rows: $model->listEnabled(), today: $today);
+        $showingId = (int) ($showing['id'] ?? 0);
+        $this->data['admin']['announcements'] = \array_map(fn(array $row): array => $this->formatItem(row: $row, today: $today, showingId: $showingId), $model->listAll());
         $this->data['admin']['recentAnnouncements'] = \array_map($this->formatRecentItem(...), $model->listRecent());
         $this->data['admin']['deletedAnnouncements'] = \array_map($this->formatDeletedItem(...), $model->listDeleted());
 
@@ -57,7 +59,7 @@ class AnnouncementsController extends AdminController
         if (!$row) $this->redirect('announcements/');
 
         $this->openRecord(recordType: self::RECORD_TYPE, recordId: $id);
-        $this->prepareFormData(model: $model, item: $this->formatItem(row: $row, today: \date('Y-m-d')));
+        $this->prepareFormData(model: $model, item: $this->formatItem(row: $row, today: \date('Y-m-d'), showingId: 0));
         $this->setView('announcements/edit.phtml');
     }
 
@@ -294,11 +296,13 @@ class AnnouncementsController extends AdminController
         return ['start' => $start, 'end' => $end];
     }
 
-    private function formatItem(array $row, string $today): array
+    private function formatItem(array $row, string $today, int $showingId): array
     {
         $label = $row['enabled']
             ? AnnouncementSchedule::label(start: $row['schedule_start'], end: $row['schedule_end'], today: $today)
             : 'Off';
+        $isWaiting = $label === 'Live' && (int) $row['id'] !== $showingId;
+        $label = $isWaiting ? 'Waiting' : $label;
 
         return [
             'id' => (int) $row['id'],
@@ -353,7 +357,7 @@ class AnnouncementsController extends AdminController
     {
         $colour = match ($label) {
             'Live' => 'success',
-            'Scheduled' => 'info',
+            'Scheduled', 'Waiting' => 'info',
             default => 'secondary',
         };
 

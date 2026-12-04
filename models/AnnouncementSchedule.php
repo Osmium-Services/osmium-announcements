@@ -18,6 +18,17 @@ class AnnouncementSchedule
         return $started && $notEnded;
     }
 
+    /** The one announcement that shows: the first live one of rows already in display order */
+    public static function firstLive(array $rows, string $today): ?array
+    {
+        foreach ($rows as $row) {
+            $live = self::isLive(start: $row['schedule_start'], end: $row['schedule_end'], today: $today);
+            if ($live) return $row;
+        }
+
+        return null;
+    }
+
     /** What an admin sees beside an announcement: Live, Scheduled or Ended */
     public static function label(?string $start, ?string $end, string $today): string
     {

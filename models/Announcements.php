@@ -7,11 +7,11 @@ namespace Osmium\Services\OsmiumAnnouncements\Models;
 use Osmium\Core\Library\OsmiumPDO;
 
 /**
- * What a theme calls to show the announcements: the ones live today, in display order.
+ * What a theme calls to show the announcement. Only one ever shows: of those live today, the first in display order.
  *
- *     $announcements = (new \Osmium\Services\OsmiumAnnouncements\Models\Announcements($this->osmium->dataSource))->active();
+ *     $announcement = (new \Osmium\Services\OsmiumAnnouncements\Models\Announcements($this->osmium->dataSource))->current();
  *
- * Each has title, body (safe HTML, print as it is), buttonText and url (either may be null).
+ * It has title, body (safe HTML, print as it is), buttonText and url (either may be null).
  */
 class Announcements
 {
@@ -20,21 +20,17 @@ class Announcements
     }
 
     /**
-     * @return list<array{title: string, body: string, buttonText: ?string, url: ?string}>
+     * @return array{title: string, body: string, buttonText: ?string, url: ?string}|null
      */
-    public function active(?string $today = null): array
+    public function current(?string $today = null): ?array
     {
-        AnnouncementAdminBar::noteShown(); // The staff bar offers "Edit announcements" on a page that asked for them
+        AnnouncementAdminBar::noteShown(); // The staff bar offers "Edit announcements" on a page that asked for one
 
         $today ??= \date('Y-m-d');
         $rows = (new Announcement($this->database))->listEnabled();
-        $live = \array_filter($rows, static fn(array $row): bool => AnnouncementSchedule::isLive(
-            start: $row['schedule_start'],
-            end: $row['schedule_end'],
-            today: $today,
-        ));
+        $row = AnnouncementSchedule::firstLive(rows: $rows, today: $today);
 
-        return \array_values(\array_map($this->present(...), $live));
+        return $row === null ? null : $this->present($row);
     }
 
     private function present(array $row): array

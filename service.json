@@ -1,7 +1,7 @@
 {
     "id": "osmium-announcements",
     "name": "Osmium Announcements",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Announcements such as holiday closing times: formatted text with an optional button, shown between the dates you set",
     "category": "content",
     "author": {
@@ -76,6 +76,6 @@
     },
 
     "setup": {
-        "postInstallNote": "Add announcements on Content > Announcements. The service ships no markup: a theme controller reads the ones live today with (new \\Osmium\\Services\\OsmiumAnnouncements\\Models\\Announcements($this->osmium->dataSource))->active(). Each has title, body (safe HTML), buttonText and url (either may be null)."
+        "postInstallNote": "Add announcements on Content > Announcements. The service ships no markup: a theme controller reads the one to show with (new \\Osmium\\Services\\OsmiumAnnouncements\\Models\\Announcements($this->osmium->dataSource))->current() (null when there is none). It has title, body (safe HTML), buttonText and url (either may be null)."
     }
 }

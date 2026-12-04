@@ -16,7 +16,7 @@ page: admin/announcements, admin/announcements/add, admin/announcements/edit*
 ## Control when it shows
 
 - **Show from** and **Show until** are optional dates, both days included.
-- **Order** sets the position when more than one is live. A lower number shows first.
+- Only one announcement shows at a time. If more than one is live, the one with the lowest **Order** shows and the others are marked **Waiting**.
 
 ## Turn off or remove an announcement
 

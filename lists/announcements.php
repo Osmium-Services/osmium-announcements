@@ -19,7 +19,7 @@ return [
         'noun' => ['announcement', 'announcements'],
         'endpoint' => 'announcements/action/',
         'presence' => 'announcement',
-        'note' => 'Announcements the site can show, in display order. Scheduled announcements appear and disappear by themselves.',
+        'note' => 'Only one announcement shows at a time: the live one highest in this list. Scheduled announcements appear and disappear by themselves.',
         'emptyText' => 'No announcements yet - use Add Announcement to create one.',
         'order' => null, // Server order: display order, then oldest first
         'grid' => require __DIR__ . '/../grids/announcements.php',
