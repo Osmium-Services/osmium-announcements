@@ -11,7 +11,7 @@ use Osmium\Core\Library\OsmiumPDO;
  *
  *     $announcement = (new \Osmium\Services\OsmiumAnnouncements\Models\Announcements($this->osmium->dataSource))->current();
  *
- * It has title, body (safe HTML, print as it is), buttonText and url (either may be null).
+ * It has title, body (safe HTML, print as it is), buttonText, url and image (any may be null). image is for core's imagePath().
  */
 class Announcements
 {
@@ -20,7 +20,7 @@ class Announcements
     }
 
     /**
-     * @return array{title: string, body: string, buttonText: ?string, url: ?string}|null
+     * @return array{title: string, body: string, image: ?string, buttonText: ?string, url: ?string}|null
      */
     public function current(?string $today = null): ?array
     {
@@ -38,6 +38,7 @@ class Announcements
         return [
             'title' => (string) $row['title'],
             'body' => AnnouncementHtml::clean((string) $row['body']),
+            'image' => AnnouncementImage::path($row['image_name'] ?? null),
             'buttonText' => $row['button_text'] ?: null,
             'url' => $this->url($row),
         ];

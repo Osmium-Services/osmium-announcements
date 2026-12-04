@@ -9,6 +9,8 @@ declare(strict_types=1);
  */
 return [
     'columns' => 3,
+    'imageHeight' => 120,
+    'image' => ['key' => 'thumb_grid', 'type' => 'image', 'altKey' => 'title'],
     'title' => ['key' => 'title', 'type' => 'text', 'strong' => true],
     'meta' => [
         ['key' => 'statusBadge', 'type' => 'raw'],
@@ -20,13 +22,13 @@ return [
     'actions' => [
         ['label' => 'Edit', 'icon' => 'bx-edit-alt', 'url' => '{edit_url}'],
         [
-            'label' => 'Turn on',
+            'label' => 'Activate',
             'icon' => 'bx-show',
             'action' => 'enable',
             'visible' => fn(array $row, array $context): bool => !$row['enabled'],
         ],
         [
-            'label' => 'Turn off',
+            'label' => 'Deactivate',
             'icon' => 'bx-hide',
             'action' => 'disable',
             'visible' => fn(array $row, array $context): bool => (bool) $row['enabled'],

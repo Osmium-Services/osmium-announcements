@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Osmium\Services\OsmiumAnnouncements\Controllers;
 
 use Osmium\Modules\Admin\Core\AdminController;
+use Osmium\Modules\Admin\Services\OsmiumAdmin;
 use Osmium\Services\OsmiumAnnouncements\Models\Announcement;
 use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementHtml;
+use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementImage;
 use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementSchedule;
 use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementText;
 
@@ -15,7 +17,7 @@ use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementText;
  *
  * Routes:
  *   - index()  → /admin/announcements/
- *   - action() → /admin/announcements/action/   (AJAX CRUD)
+ *   - action() → /admin/announcements/action/   (AJAX CRUD; multipart when a picture is sent)
  */
 class AnnouncementsController extends AdminController
 {
@@ -111,7 +113,7 @@ class AnnouncementsController extends AdminController
     {
         $this->data['admin']['announcement'] = $item ?? [
             'id' => 0, 'title' => '', 'body' => '', 'buttonText' => '', 'linkType' => 'none', 'linkPageId' => '',
-            'linkUrl' => '', 'enabled' => true, 'sortOrder' => 0, 'scheduleStart' => '', 'scheduleEnd' => '',
+            'linkUrl' => '', 'enabled' => true, 'sortOrder' => 0, 'scheduleStart' => '', 'scheduleEnd' => '', 'imageUrl' => '',
         ];
         $this->data['admin']['pages'] = $model->listPages();
         $this->data['admin']['showSavedMessage'] = $this->consumeSavedFlag();
@@ -128,7 +130,12 @@ class AnnouncementsController extends AdminController
     private function createItem(array $input): array
     {
         $details = $this->validateDetails($input);
-        $newId = (new Announcement($this->osmium->dataSource))->create($details);
+        $upload = $this->validateUpload();
+        $model = new Announcement($this->osmium->dataSource);
+
+        $imageName = $upload === null ? null : $this->savePicture(upload: $upload, title: $details['title']);
+        $newId = $model->create($details);
+        $model->setImage(id: $newId, imageName: $imageName);
 
         $this->logChange(action: 'Created', id: $newId, name: $details['title']);
         $_SESSION['announcement_saved'] = true;
@@ -139,12 +146,14 @@ class AnnouncementsController extends AdminController
     private function updateItem(int $id, array $input): array
     {
         $details = $this->validateDetails($input);
+        $upload = $this->validateUpload();
         $model = new Announcement($this->osmium->dataSource);
 
         $existing = $model->getById($id);
         if (!$existing) throw new \InvalidArgumentException('Announcement not found');
 
         $model->update(id: $id, details: $details);
+        $this->changePicture(existing: $existing, upload: $upload, input: $input, title: $details['title'], model: $model);
 
         $this->logChange(action: 'Updated', id: $id, name: $details['title']);
         $_SESSION['announcement_saved'] = true;
@@ -198,6 +207,7 @@ class AnnouncementsController extends AdminController
         if (!$item) throw new \InvalidArgumentException('Announcement not found');
 
         $this->logChange(action: 'Permanently deleted', id: $id, name: $item['title']);
+        AnnouncementImage::remove(name: $item['image_name'], root: $this->root());
         $model->hardDelete($id);
 
         return ['success' => true, 'id' => $id];
@@ -209,6 +219,10 @@ class AnnouncementsController extends AdminController
         if ($notAdmin) throw new \Exception('Unauthorized');
 
         $model = new Announcement($this->osmium->dataSource);
+        foreach ($model->listDeleted() as $item) {
+            AnnouncementImage::remove(name: $item['image_name'], root: $this->root());
+        }
+
         $count = $model->purgeDeleted();
         $this->admin->model->changelog->log(description: "Purged {$count} deleted announcement(s)", recordType: self::RECORD_TYPE, recordId: 0);
 
@@ -296,11 +310,64 @@ class AnnouncementsController extends AdminController
         return ['start' => $start, 'end' => $end];
     }
 
+    /** A new picture replaces the saved one; "remove_image" takes it away; otherwise it stays */
+    private function changePicture(array $existing, ?array $upload, array $input, string $title, Announcement $model): void
+    {
+        $removes = !empty($input['remove_image']);
+        $keeps = $upload === null && !$removes;
+        if ($keeps) return;
+
+        $imageName = $upload === null ? null : $this->savePicture(upload: $upload, title: $title);
+        $model->setImage(id: (int) $existing['id'], imageName: $imageName);
+        AnnouncementImage::remove(name: $existing['image_name'], root: $this->root());
+    }
+
+    /**
+     * The uploaded picture checked and ready to save, or null when none was sent
+     *
+     * @return array{tmp_name: string, name: string}|null
+     */
+    private function validateUpload(): ?array
+    {
+        $file = $_FILES['image'] ?? null;
+        $noFileSent = $file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE;
+        if ($noFileSent) return null;
+
+        $uploadFailed = $file['error'] !== UPLOAD_ERR_OK;
+        if ($uploadFailed) throw new \InvalidArgumentException('The picture did not upload');
+
+        $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+        $typeNotAllowed = !\in_array($mimeType, AnnouncementImage::TYPES, true);
+        if ($typeNotAllowed) throw new \InvalidArgumentException('The picture must be a JPG, PNG or WebP file');
+
+        $maxUpload = OsmiumAdmin::getMaxUploadSize();
+        $tooLarge = $file['size'] > $maxUpload['bytes'];
+        if ($tooLarge) throw new \InvalidArgumentException('The picture is too large. Maximum ' . $maxUpload['formatted']);
+
+        return ['tmp_name' => $file['tmp_name'], 'name' => (string) ($file['name'] ?? '')];
+    }
+
+    /** @param array{tmp_name: string, name: string} $upload */
+    private function savePicture(array $upload, string $title): string
+    {
+        return AnnouncementImage::save(
+            sourcePath: $upload['tmp_name'],
+            title: $title,
+            originalName: $upload['name'],
+            root: $this->root(),
+        );
+    }
+
+    private function root(): string
+    {
+        return (string) $_SERVER['DOCUMENT_ROOT'];
+    }
+
     private function formatItem(array $row, string $today, int $showingId): array
     {
         $label = $row['enabled']
             ? AnnouncementSchedule::label(start: $row['schedule_start'], end: $row['schedule_end'], today: $today)
-            : 'Off';
+            : 'Inactive';
         $isWaiting = $label === 'Live' && (int) $row['id'] !== $showingId;
         $label = $isWaiting ? 'Waiting' : $label;
 
@@ -318,9 +385,20 @@ class AnnouncementsController extends AdminController
             'scheduleEnd' => $row['schedule_end'] ?? '',
             'showFrom' => $this->shortDate($row['schedule_start']),
             'showUntil' => $this->shortDate($row['schedule_end']),
+            'imageUrl' => AnnouncementImage::url($row['image_name'] ?? null),
+            'thumb_list' => $this->listThumb($row['image_name'] ?? null, 'list'),
+            'thumb_grid' => $this->listThumb($row['image_name'] ?? null, 'grid'),
             'edit_url' => $this->getBasePath() . 'announcements/edit/?id=' . (int) $row['id'],
             'statusBadge' => $this->statusBadge($label),
         ];
+    }
+
+    /** The thumbnail the lists show: core's Image picks the best of AVIF, WebP and JPG */
+    private function listThumb(?string $name, string $kind): string
+    {
+        $path = AnnouncementImage::path($name);
+
+        return $path === null ? '' : $this->osmium->imagePath($path . '-' . $kind);
     }
 
     private function shortDate(?string $date): string

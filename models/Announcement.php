@@ -81,6 +81,14 @@ class Announcement extends Model
         $this->database->execute();
     }
 
+    public function setImage(int $id, ?string $imageName): void
+    {
+        $this->database->query($this->loadSqlFile('announcement-set-image.sql'));
+        $this->database->bind(param: ':id', value: $id);
+        $this->database->bind(param: ':image_name', value: $imageName);
+        $this->database->execute();
+    }
+
     public function setEnabled(int $id, bool $enabled): void
     {
         $this->database->query($this->loadSqlFile('announcement-set-enabled.sql'));

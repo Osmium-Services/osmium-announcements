@@ -7,11 +7,14 @@ namespace Tests\Services\OsmiumAnnouncements;
 use Osmium\Services\OsmiumAnnouncements\Models\Announcement;
 use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementAdminBar;
 use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementHtml;
+use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementImage;
 use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementSchedule;
 use Osmium\Services\OsmiumAnnouncements\Models\Announcements;
 use Tests\Integration\DatabaseTestCase;
 
 require_once __DIR__ . '/../models/AnnouncementAdminBar.php';
+require_once __DIR__ . '/../../../core/library/ImageTools.php';
+require_once __DIR__ . '/../models/AnnouncementImage.php';
 require_once __DIR__ . '/../models/AnnouncementHtml.php';
 require_once __DIR__ . '/../models/AnnouncementSchedule.php';
 require_once __DIR__ . '/../models/Announcement.php';
@@ -35,6 +38,31 @@ class AnnouncementsTest extends DatabaseTestCase
         $this->assertTrue(AnnouncementSchedule::isLive(start: null, end: null, today: '2030-06-01'));
         $this->assertSame('Scheduled', AnnouncementSchedule::label(start: '2030-12-20', end: null, today: '2030-12-19'));
         $this->assertSame('Ended', AnnouncementSchedule::label(start: null, end: '2031-01-02', today: '2031-01-03'));
+    }
+
+    public function test_a_picture_is_saved_with_its_copies_and_removed_with_its_folder(): void
+    {
+        $root = \sys_get_temp_dir() . '/announcement-image-' . \uniqid();
+        $source = $root . '-source.jpg';
+        \imagejpeg(\imagecreatetruecolor(2000, 1000), $source);
+
+        $name = AnnouncementImage::save(sourcePath: $source, title: 'Christmas!', originalName: 'Snow Scene.JPG', root: $root);
+        $dir = $root . AnnouncementImage::DIR . 'christmas/';
+
+        $this->assertSame('christmas/snow-scene', $name);
+        $this->assertSame(1200, \getimagesize($dir . 'snow-scene.jpg')[0]);
+        $this->assertFileExists($dir . 'snow-scene-list.jpg');
+        $this->assertSame('/announcements/christmas/snow-scene', AnnouncementImage::path($name));
+        $this->assertNull(AnnouncementImage::path('../x'));
+
+        AnnouncementImage::remove(name: $name, root: $root);
+        $this->assertDirectoryDoesNotExist($dir);
+
+        \unlink($source);
+        \rmdir($root . AnnouncementImage::DIR);
+        \rmdir($root . '/assets/images');
+        \rmdir($root . '/assets');
+        \rmdir($root);
     }
 
     public function test_unsafe_html_is_removed(): void

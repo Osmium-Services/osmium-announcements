@@ -15,6 +15,23 @@
                         <input type="text" class="form-control" id="announcementTitle" maxlength="150" required value="<?= \htmlspecialchars($announcement['title']) ?>">
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label" for="announcementImage">Picture <span class="text-muted">(optional)</span></label>
+                        <div class="announcement-picture-zone" id="announcementPictureZone">
+                            <button type="button" class="btn btn-sm btn-icon btn-danger announcement-picture-remove d-none" title="Remove picture">
+                                <i class="bx bx-trash"></i>
+                            </button>
+                            <div class="announcement-picture-empty">
+                                <i class="bx bx-cloud-upload"></i>
+                                <p class="mb-1 mt-2 fw-medium">Drag &amp; drop or click to upload</p>
+                                <small class="text-muted">JPG, PNG or WebP</small>
+                            </div>
+                            <img src="" alt="" class="announcement-picture-preview d-none">
+                        </div>
+                        <input type="file" class="d-none" id="announcementImage" accept="image/jpeg,image/png,image/webp">
+                        <div class="form-text">Best: square, 1200 x 1200px (at least 800 x 800px). JPG, PNG or WebP. It shows behind the title and the edges are cropped to fit, so avoid pictures with words in them.</div>
+                    </div>
+
                     <div class="mb-0">
                         <label class="form-label" for="announcementBody">Text</label>
                         <textarea class="form-control" id="announcementBody" rows="8"><?= \htmlspecialchars($announcement['body']) ?></textarea>
@@ -60,7 +77,7 @@
                 <div class="card-body">
                     <div class="form-check form-switch mb-3">
                         <input class="form-check-input" type="checkbox" id="announcementEnabled" <?= $announcement['enabled'] ? 'checked' : '' ?>>
-                        <label class="form-check-label" for="announcementEnabled">Turned on</label>
+                        <label class="form-check-label" for="announcementEnabled">Active</label>
                     </div>
                     <button type="submit" class="btn btn-primary w-100" id="announcementSaveButton">Save</button>
                 </div>
@@ -97,10 +114,12 @@
 <script nonce="<?= $cspNonce ?? '' ?>">
     window.OsmiumAnnouncementsConfig = {
         basePath: adminBasePath,
-        editUrl: <?= \json_encode($adminUrl('announcements/edit/')) ?>
+        editUrl: <?= \json_encode($adminUrl('announcements/edit/')) ?>,
+        currentPicture: <?= \json_encode($announcement['imageUrl']) ?>
     };
 </script>
 <script nonce="<?= $cspNonce ?? '' ?>">
     initPresenceTracking(adminBasePath + 'announcements/action/', <?= (int) $announcement['id'] ?>, { formSelector: '#announcementForm' });
 </script>
+<link rel="stylesheet" href="/assets/services/osmium-announcements/announcements.css<?= $adminAssetVersion('/assets/services/osmium-announcements/announcements.css') ?>">
 <script src="/assets/services/osmium-announcements/announcements-edit.js<?= $adminAssetVersion('/assets/services/osmium-announcements/announcements-edit.js') ?>"></script>

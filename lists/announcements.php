@@ -24,6 +24,7 @@ return [
         'order' => null, // Server order: display order, then oldest first
         'grid' => require __DIR__ . '/../grids/announcements.php',
         'columns' => [
+            ['key' => 'thumb_list', 'label' => '', 'type' => 'image', 'altKey' => 'title', 'sortable' => false, 'hideBelow' => 'md'],
             ['key' => 'title', 'label' => 'Title', 'type' => 'text', 'strong' => true, 'fill' => true],
             ['key' => 'showFrom', 'label' => 'From', 'type' => 'text', 'nowrap' => true, 'hideBelow' => 'md'],
             ['key' => 'showUntil', 'label' => 'Until', 'type' => 'text', 'nowrap' => true, 'hideBelow' => 'md'],
@@ -33,13 +34,13 @@ return [
         'actions' => [
             ['label' => 'Edit', 'icon' => 'bx-edit-alt', 'url' => '{edit_url}'],
             [
-                'label' => 'Turn on',
+                'label' => 'Activate',
                 'icon' => 'bx-show',
                 'action' => 'enable',
                 'visible' => fn(array $row, array $context): bool => !$row['enabled'],
             ],
             [
-                'label' => 'Turn off',
+                'label' => 'Deactivate',
                 'icon' => 'bx-hide',
                 'action' => 'disable',
                 'visible' => fn(array $row, array $context): bool => (bool) $row['enabled'],
