@@ -65,6 +65,18 @@ class AnnouncementsTest extends DatabaseTestCase
         \rmdir($root);
     }
 
+    public function test_the_next_upcoming_one_is_the_soonest_to_start(): void
+    {
+        $rows = [
+            ['id' => 1, 'schedule_start' => null, 'schedule_end' => '2026-01-01'],
+            ['id' => 2, 'schedule_start' => '2027-03-01', 'schedule_end' => null],
+            ['id' => 3, 'schedule_start' => '2026-12-10', 'schedule_end' => null],
+        ];
+
+        $this->assertSame(3, AnnouncementSchedule::nextUpcoming($rows, '2026-12-04')['id']);
+        $this->assertNull(AnnouncementSchedule::nextUpcoming($rows, '2027-04-01'));
+    }
+
     public function test_unsafe_html_is_removed(): void
     {
         $clean = AnnouncementHtml::clean('<p onclick="x()">Hi <script>bad()</script><a href="javascript:x()">there</a></p>');

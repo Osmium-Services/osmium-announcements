@@ -12,6 +12,9 @@ use Osmium\Core\Library\OsmiumPDO;
  *     $announcement = (new \Osmium\Services\OsmiumAnnouncements\Models\Announcements($this->osmium->dataSource))->current();
  *
  * It has title, body (safe HTML, print as it is), buttonText, url and image (any may be null). image is for core's imagePath().
+ *
+ * When none is live, a signed-in admin gets the next scheduled one, with previewFrom set to its start date (the theme
+ * should show a banner). previewFrom is null on a live announcement. Visitors never get a scheduled one.
  */
 class Announcements
 {
@@ -20,7 +23,7 @@ class Announcements
     }
 
     /**
-     * @return array{title: string, body: string, image: ?string, buttonText: ?string, url: ?string}|null
+     * @return array{title: string, body: string, image: ?string, buttonText: ?string, url: ?string, previewFrom: ?string}|null
      */
     public function current(?string $today = null): ?array
     {
@@ -30,7 +33,24 @@ class Announcements
         $rows = (new Announcement($this->database))->listEnabled();
         $row = AnnouncementSchedule::firstLive(rows: $rows, today: $today);
 
-        return $row === null ? null : $this->present($row);
+        if ($row !== null) return $this->present($row) + ['previewFrom' => null];
+
+        $upcoming = self::isAdminSession() ? AnnouncementSchedule::nextUpcoming(rows: $rows, today: $today) : null;
+
+        return $upcoming === null ? null : $this->present($upcoming) + ['previewFrom' => $upcoming['schedule_start']];
+    }
+
+    /**
+     * A signed-in, unlocked admin may preview a scheduled announcement on the site.
+     */
+    private static function isAdminSession(): bool
+    {
+        if (\session_status() !== PHP_SESSION_ACTIVE) return false;
+
+        $isSignedIn = !empty($_SESSION['admin_user_id']) && !empty($_SESSION['admin_login_time']);
+        $isLocked = !empty($_SESSION['admin_locked']);
+
+        return $isSignedIn && !$isLocked;
     }
 
     private function present(array $row): array

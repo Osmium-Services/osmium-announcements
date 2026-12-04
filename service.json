@@ -1,7 +1,7 @@
 {
     "id": "osmium-announcements",
     "name": "Osmium Announcements",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Announcements such as holiday closing times: formatted text with an optional picture and button, shown between the dates you set",
     "category": "content",
     "author": {
@@ -76,6 +76,6 @@
     },
 
     "setup": {
-        "postInstallNote": "Add announcements on Content > Announcements. The service ships no markup: a theme controller reads the one to show with (new \\Osmium\\Services\\OsmiumAnnouncements\\Models\\Announcements($this->osmium->dataSource))->current() (null when there is none). It has title, body (safe HTML), image (for imagePath()), buttonText and url (the last three may be null). Uploaded pictures are saved in assets/images/announcements/."
+        "postInstallNote": "Add announcements on Content > Announcements. The service ships no markup: a theme controller reads the one to show with (new \\Osmium\\Services\\OsmiumAnnouncements\\Models\\Announcements($this->osmium->dataSource))->current() (null when there is none). It has title, body (safe HTML), image (for imagePath()), buttonText and url (the last three may be null). When none is live a signed-in admin gets the next scheduled one, with previewFrom set to its start date. Uploaded pictures are saved in assets/images/announcements/."
     }
 }

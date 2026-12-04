@@ -19,6 +19,10 @@ page: admin/announcements, admin/announcements/add, admin/announcements/edit*
 - **Show from** and **Show until** are optional dates, both days included.
 - Only one announcement shows at a time. If more than one is live, the one with the lowest **Order** shows and the others are marked **Waiting**.
 
+## Preview a scheduled announcement
+
+While you are signed in, and no announcement is live, your website shows you the next scheduled one with a **Scheduled preview** notice. Visitors do not see it until its **Show from** date.
+
 ## Deactivate or remove an announcement
 
 Use **Deactivate** to hide it without losing it, and **Activate** to bring it back. **Delete** moves it to **Deleted Announcements**, where **Purge All** removes them for good.

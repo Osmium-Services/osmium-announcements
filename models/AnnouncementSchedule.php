@@ -29,6 +29,20 @@ class AnnouncementSchedule
         return null;
     }
 
+    /** The one not yet started that starts soonest (display order settles a tie), of rows already in display order */
+    public static function nextUpcoming(array $rows, string $today): ?array
+    {
+        $next = null;
+        foreach ($rows as $row) {
+            $start = $row['schedule_start'];
+            $isUpcoming = $start !== null && $today < $start;
+            $isSooner = $isUpcoming && ($next === null || $start < $next['schedule_start']);
+            if ($isSooner) $next = $row;
+        }
+
+        return $next;
+    }
+
     /** What an admin sees beside an announcement: Live, Scheduled or Ended */
     public static function label(?string $start, ?string $end, string $today): string
     {
