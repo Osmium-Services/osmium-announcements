@@ -1,0 +1,81 @@
+{
+    "id": "osmium-announcements",
+    "name": "Osmium Announcements",
+    "version": "0.1.0",
+    "description": "Announcements such as holiday closing times: formatted text with an optional button, shown between the dates you set",
+    "category": "content",
+    "author": {
+        "name": "Gavin Cox"
+    },
+    "license": "proprietary",
+
+    "requires": {
+        "osmium": ">=2.4.0",
+        "php": ">=8.1",
+        "services": []
+    },
+
+    "autoload": [
+        "models"
+    ],
+
+    "migrations": "migrations/",
+
+    "hooks": {
+        "adminbar.context": [
+            "Osmium\\Services\\OsmiumAnnouncements\\Models\\AnnouncementAdminBar::context"
+        ],
+        "adminbar.links": [
+            "Osmium\\Services\\OsmiumAnnouncements\\Models\\AnnouncementAdminBar::links"
+        ]
+    },
+
+    "admin": {
+        "menu": {
+            "section": "Content",
+            "items": [
+                {
+                    "id": "osmium-announcements",
+                    "label": "Announcements",
+                    "icon": "bx bx-notification",
+                    "route": "admin/announcements",
+                    "activePattern": "admin/announcements*",
+                    "color": "#17a2b8",
+                    "placement": "group",
+                    "group": "content",
+                    "order": 25,
+                    "role": null
+                }
+            ]
+        },
+        "routes": {
+            "admin/announcements": {
+                "controller": "controllers/AnnouncementsController.php",
+                "class": "Osmium\\Services\\OsmiumAnnouncements\\Controllers\\AnnouncementsController",
+                "method": "index",
+                "title": "Osmium Announcements"
+            },
+            "admin/announcements/add": {
+                "controller": "controllers/AnnouncementsController.php",
+                "class": "Osmium\\Services\\OsmiumAnnouncements\\Controllers\\AnnouncementsController",
+                "method": "add",
+                "title": "New Announcement"
+            },
+            "admin/announcements/edit": {
+                "controller": "controllers/AnnouncementsController.php",
+                "class": "Osmium\\Services\\OsmiumAnnouncements\\Controllers\\AnnouncementsController",
+                "method": "edit",
+                "title": "Edit Announcement"
+            },
+            "admin/announcements/action": {
+                "controller": "controllers/AnnouncementsController.php",
+                "class": "Osmium\\Services\\OsmiumAnnouncements\\Controllers\\AnnouncementsController",
+                "method": "action"
+            }
+        }
+    },
+
+    "setup": {
+        "postInstallNote": "Add announcements on Content > Announcements. The service ships no markup: a theme controller reads the ones live today with (new \\Osmium\\Services\\OsmiumAnnouncements\\Models\\Announcements($this->osmium->dataSource))->active(). Each has title, body (safe HTML), buttonText and url (either may be null)."
+    }
+}

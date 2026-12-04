@@ -1,0 +1,371 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Osmium\Services\OsmiumAnnouncements\Controllers;
+
+use Osmium\Modules\Admin\Core\AdminController;
+use Osmium\Services\OsmiumAnnouncements\Models\Announcement;
+use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementHtml;
+use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementSchedule;
+use Osmium\Services\OsmiumAnnouncements\Models\AnnouncementText;
+
+/**
+ * Announcements controller - manages the announcements a theme shows.
+ *
+ * Routes:
+ *   - index()  → /admin/announcements/
+ *   - action() → /admin/announcements/action/   (AJAX CRUD)
+ */
+class AnnouncementsController extends AdminController
+{
+    private const RECORD_TYPE = 'announcement';
+
+    // =========================================================================
+    // Public Actions
+    // =========================================================================
+
+    public function index(): void
+    {
+        $model = new Announcement($this->osmium->dataSource);
+        $today = \date('Y-m-d');
+
+        $this->data['admin']['isAdmin'] = $this->isAdmin();
+        $this->data['admin']['lists'] = require __DIR__ . '/../lists/announcements.php';
+        $this->data['admin']['activeEditors'] = $this->activeEditors(self::RECORD_TYPE);
+        $this->data['admin']['announcements'] = \array_map(fn(array $row): array => $this->formatItem(row: $row, today: $today), $model->listAll());
+        $this->data['admin']['recentAnnouncements'] = \array_map($this->formatRecentItem(...), $model->listRecent());
+        $this->data['admin']['deletedAnnouncements'] = \array_map($this->formatDeletedItem(...), $model->listDeleted());
+
+        $this->setView('announcements/index.phtml');
+    }
+
+    public function add(): void
+    {
+        $this->osmium->clearStashedQuerystring();
+        $this->prepareFormData(model: new Announcement($this->osmium->dataSource), item: null);
+        $this->setView('announcements/add.phtml');
+    }
+
+    public function edit(): void
+    {
+        $model = new Announcement($this->osmium->dataSource);
+
+        $id = (int) $this->osmium->getStashedParam(key: 'id', default: 0); // Core moves query params out of $_GET
+        $this->osmium->clearStashedQuerystring();
+        $row = $id ? $model->getById($id) : null;
+        if (!$row) $this->redirect('announcements/');
+
+        $this->openRecord(recordType: self::RECORD_TYPE, recordId: $id);
+        $this->prepareFormData(model: $model, item: $this->formatItem(row: $row, today: \date('Y-m-d')));
+        $this->setView('announcements/edit.phtml');
+    }
+
+    public function action()
+    {
+        \header('Content-Type: application/json');
+
+        $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+        if (!$isPost) $this->admin->jsonError('Method not allowed');
+
+        $input = $this->admin->auth->getJsonInput();
+        $action = $input['action'] ?? '';
+        $id = (int) ($input['id'] ?? 0);
+
+        $this->handlePresence(action: $action, input: $input, recordType: self::RECORD_TYPE);
+
+        $csrfValid = $this->admin->auth->validateCsrfJson($input);
+        if (!$csrfValid) $this->admin->jsonError('Invalid request token. Please refresh and try again.');
+
+        $needsId = !\in_array($action, ['create', 'purge_deleted'], true);
+        $missingParams = !$action || ($needsId && !$id);
+        if ($missingParams) $this->admin->jsonError('Missing parameters');
+
+        try {
+            $result = match ($action) {
+                'create' => $this->createItem($input),
+                'update' => $this->updateItem(id: $id, input: $input),
+                'enable' => $this->setEnabled(id: $id, enabled: true),
+                'disable' => $this->setEnabled(id: $id, enabled: false),
+                'delete' => $this->deleteItem($id),
+                'restore' => $this->restoreItem($id),
+                'permanently_delete' => $this->permanentlyDelete($id),
+                'purge_deleted' => $this->purgeDeleted(),
+                default => throw new \InvalidArgumentException('Unknown action'),
+            };
+
+            $this->admin->jsonSuccess($result);
+        } catch (\Exception $e) {
+            $this->admin->jsonError($e->getMessage());
+        }
+    }
+
+    // =========================================================================
+    // Private Helpers
+    // =========================================================================
+
+    /** @param array<string, mixed>|null $item a formatted announcement, or null for a new one */
+    private function prepareFormData(Announcement $model, ?array $item): void
+    {
+        $this->data['admin']['announcement'] = $item ?? [
+            'id' => 0, 'title' => '', 'body' => '', 'buttonText' => '', 'linkType' => 'none', 'linkPageId' => '',
+            'linkUrl' => '', 'enabled' => true, 'sortOrder' => 0, 'scheduleStart' => '', 'scheduleEnd' => '',
+        ];
+        $this->data['admin']['pages'] = $model->listPages();
+        $this->data['admin']['showSavedMessage'] = $this->consumeSavedFlag();
+    }
+
+    private function consumeSavedFlag(): bool
+    {
+        $wasSaved = isset($_SESSION['announcement_saved']);
+        unset($_SESSION['announcement_saved']);
+
+        return $wasSaved;
+    }
+
+    private function createItem(array $input): array
+    {
+        $details = $this->validateDetails($input);
+        $newId = (new Announcement($this->osmium->dataSource))->create($details);
+
+        $this->logChange(action: 'Created', id: $newId, name: $details['title']);
+        $_SESSION['announcement_saved'] = true;
+
+        return ['success' => true, 'id' => $newId];
+    }
+
+    private function updateItem(int $id, array $input): array
+    {
+        $details = $this->validateDetails($input);
+        $model = new Announcement($this->osmium->dataSource);
+
+        $existing = $model->getById($id);
+        if (!$existing) throw new \InvalidArgumentException('Announcement not found');
+
+        $model->update(id: $id, details: $details);
+
+        $this->logChange(action: 'Updated', id: $id, name: $details['title']);
+        $_SESSION['announcement_saved'] = true;
+
+        return ['success' => true, 'id' => $id];
+    }
+
+    private function setEnabled(int $id, bool $enabled): array
+    {
+        $model = new Announcement($this->osmium->dataSource);
+        $item = $model->getById($id);
+        if (!$item) throw new \InvalidArgumentException('Announcement not found');
+
+        $model->setEnabled(id: $id, enabled: $enabled);
+        $this->logChange(action: $enabled ? 'Enabled' : 'Disabled', id: $id, name: $item['title']);
+
+        return ['success' => true, 'id' => $id];
+    }
+
+    private function deleteItem(int $id): array
+    {
+        $model = new Announcement($this->osmium->dataSource);
+        $item = $model->getById($id);
+        if (!$item) throw new \InvalidArgumentException('Announcement not found');
+
+        $model->softDelete($id);
+        $this->logChange(action: 'Deleted', id: $id, name: $item['title']);
+
+        return ['success' => true, 'id' => $id];
+    }
+
+    private function restoreItem(int $id): array
+    {
+        $model = new Announcement($this->osmium->dataSource);
+        $item = $model->getAnyById($id);
+        if (!$item) throw new \InvalidArgumentException('Announcement not found');
+
+        $model->restore($id);
+        $this->logChange(action: 'Restored', id: $id, name: $item['title']);
+
+        return ['success' => true, 'id' => $id];
+    }
+
+    private function permanentlyDelete(int $id): array
+    {
+        $notAdmin = !$this->isAdmin();
+        if ($notAdmin) throw new \Exception('Unauthorized');
+
+        $model = new Announcement($this->osmium->dataSource);
+        $item = $model->getAnyById($id);
+        if (!$item) throw new \InvalidArgumentException('Announcement not found');
+
+        $this->logChange(action: 'Permanently deleted', id: $id, name: $item['title']);
+        $model->hardDelete($id);
+
+        return ['success' => true, 'id' => $id];
+    }
+
+    private function purgeDeleted(): array
+    {
+        $notAdmin = !$this->isAdmin();
+        if ($notAdmin) throw new \Exception('Unauthorized');
+
+        $model = new Announcement($this->osmium->dataSource);
+        $count = $model->purgeDeleted();
+        $this->admin->model->changelog->log(description: "Purged {$count} deleted announcement(s)", recordType: self::RECORD_TYPE, recordId: 0);
+
+        return ['success' => true, 'count' => $count];
+    }
+
+    /**
+     * @return array{title: string, body: string, buttonText: ?string, linkType: string, linkPageId: ?int, linkUrl: ?string, enabled: bool, sortOrder: int, scheduleStart: ?string, scheduleEnd: ?string}
+     */
+    private function validateDetails(array $input): array
+    {
+        $title = \trim((string) ($input['title'] ?? ''));
+        $titleMissing = $title === '';
+        if ($titleMissing) throw new \InvalidArgumentException('Title is required');
+
+        $body = AnnouncementHtml::clean((string) ($input['body'] ?? ''));
+        $bodyMissing = $body === '';
+        if ($bodyMissing) throw new \InvalidArgumentException('Text is required');
+
+        $buttonText = AnnouncementText::nullIfEmpty((string) ($input['button_text'] ?? ''));
+        $tooLong = \mb_strlen($title) > 150 || \mb_strlen((string) $buttonText) > 50;
+        if ($tooLong) throw new \InvalidArgumentException('Title is limited to 150 characters and the button to 50');
+
+        $link = $this->validateLink($input);
+        $dates = $this->validateDates($input);
+
+        return [
+            'title' => $title,
+            'body' => $body,
+            'buttonText' => $buttonText,
+            'linkType' => $link['type'],
+            'linkPageId' => $link['pageId'],
+            'linkUrl' => $link['url'],
+            'enabled' => !empty($input['enabled']),
+            'sortOrder' => \max(0, (int) ($input['sort_order'] ?? 0)),
+            'scheduleStart' => $dates['start'],
+            'scheduleEnd' => $dates['end'],
+        ];
+    }
+
+    /**
+     * @return array{type: string, pageId: ?int, url: ?string}
+     */
+    private function validateLink(array $input): array
+    {
+        $type = (string) ($input['link_type'] ?? 'none');
+        $typeUnknown = !\in_array($type, ['none', 'page', 'url'], true);
+        if ($typeUnknown) throw new \InvalidArgumentException('Unknown link type');
+
+        if ($type === 'page') {
+            $pageId = (int) ($input['link_page_id'] ?? 0);
+            $pageIds = \array_map('intval', \array_column((new Announcement($this->osmium->dataSource))->listPages(), 'id'));
+            $pageMissing = !\in_array($pageId, $pageIds, true);
+            if ($pageMissing) throw new \InvalidArgumentException('Choose a page to link to');
+
+            return ['type' => 'page', 'pageId' => $pageId, 'url' => null];
+        }
+
+        if ($type === 'url') {
+            $url = \trim((string) ($input['link_url'] ?? ''));
+            $urlInvalid = !AnnouncementText::isValidLink($url);
+            if ($urlInvalid) throw new \InvalidArgumentException('The link must be a web address starting http:// or https://, or a path on this site starting with /');
+
+            return ['type' => 'url', 'pageId' => null, 'url' => $url];
+        }
+
+        return ['type' => 'none', 'pageId' => null, 'url' => null];
+    }
+
+    /**
+     * @return array{start: ?string, end: ?string}
+     */
+    private function validateDates(array $input): array
+    {
+        $start = AnnouncementText::nullIfEmpty((string) ($input['schedule_start'] ?? ''));
+        $end = AnnouncementText::nullIfEmpty((string) ($input['schedule_end'] ?? ''));
+
+        $startBad = $start !== null && !AnnouncementText::isDate($start);
+        $endBad = $end !== null && !AnnouncementText::isDate($end);
+        if ($startBad || $endBad) throw new \InvalidArgumentException('Dates must be real dates');
+
+        $endsBeforeStart = $start !== null && $end !== null && $end < $start;
+        if ($endsBeforeStart) throw new \InvalidArgumentException('The end date cannot be before the start date');
+
+        return ['start' => $start, 'end' => $end];
+    }
+
+    private function formatItem(array $row, string $today): array
+    {
+        $label = $row['enabled']
+            ? AnnouncementSchedule::label(start: $row['schedule_start'], end: $row['schedule_end'], today: $today)
+            : 'Off';
+
+        return [
+            'id' => (int) $row['id'],
+            'title' => $row['title'],
+            'body' => $row['body'],
+            'buttonText' => $row['button_text'] ?? '',
+            'linkType' => $row['link_type'],
+            'linkPageId' => $row['link_page_id'] !== null ? (int) $row['link_page_id'] : '',
+            'linkUrl' => $row['link_url'] ?? '',
+            'enabled' => (bool) $row['enabled'],
+            'sortOrder' => (int) $row['sort_order'],
+            'scheduleStart' => $row['schedule_start'] ?? '',
+            'scheduleEnd' => $row['schedule_end'] ?? '',
+            'showFrom' => $this->shortDate($row['schedule_start']),
+            'showUntil' => $this->shortDate($row['schedule_end']),
+            'edit_url' => $this->getBasePath() . 'announcements/edit/?id=' . (int) $row['id'],
+            'statusBadge' => $this->statusBadge($label),
+        ];
+    }
+
+    private function shortDate(?string $date): string
+    {
+        return $date ? \date('d M Y', \strtotime($date)) : '';
+    }
+
+    private function formatRecentItem(array $row): array
+    {
+        $changed = \max((string) ($row['updated_at'] ?? ''), (string) ($row['deleted_at'] ?? ''), (string) $row['created_at']);
+
+        return [
+            'id' => (int) $row['id'],
+            'deleted_at' => $row['deleted_at'] ?? null,
+            'title' => $row['title'],
+            'updatedDate' => \date('j M Y, g:ia', \strtotime($changed)),
+            'changed_by' => $row['changed_by'] ?? null,
+            'changed_by_avatar' => $row['changed_by_avatar'] ?? null,
+        ];
+    }
+
+    private function formatDeletedItem(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'title' => $row['title'],
+            'deletedDate' => \date('d M Y', \strtotime((string) $row['deleted_at'])),
+            'changed_by' => $row['changed_by'] ?? null,
+            'changed_by_avatar' => $row['changed_by_avatar'] ?? null,
+        ];
+    }
+
+    private function statusBadge(string $label): string
+    {
+        $colour = match ($label) {
+            'Live' => 'success',
+            'Scheduled' => 'info',
+            default => 'secondary',
+        };
+
+        return '<span class="badge bg-label-' . $colour . '">' . \htmlspecialchars($label) . '</span>';
+    }
+
+    private function logChange(string $action, int $id, string $name): void
+    {
+        $this->admin->model->changelog->log(
+            description: $action . ': ' . $name,
+            recordType: self::RECORD_TYPE,
+            recordId: $id,
+        );
+    }
+}

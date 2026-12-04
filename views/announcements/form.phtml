@@ -1,0 +1,106 @@
+<?php
+/** The announcement form, shared by add.phtml and edit.phtml. Expects $announcement, $admin, $adminUrl and $adminAssetVersion from the view. */
+?>
+<div id="announcementResult" class="alert d-none"></div>
+
+<form id="announcementForm" autocomplete="off">
+    <input type="hidden" id="announcementId" value="<?= (int) $announcement['id'] ?>">
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="announcementTitle">Title</label>
+                        <input type="text" class="form-control" id="announcementTitle" maxlength="150" required value="<?= \htmlspecialchars($announcement['title']) ?>">
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label" for="announcementBody">Text</label>
+                        <textarea class="form-control" id="announcementBody" rows="8"><?= \htmlspecialchars($announcement['body']) ?></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header"><h6 class="mb-0">Link</h6></div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label" for="announcementLinkType">Link to</label>
+                            <select class="form-select" id="announcementLinkType">
+                                <?php foreach (['none' => 'Nothing', 'page' => 'A page on this site', 'url' => 'An address'] as $value => $label): ?>
+                                    <option value="<?= $value ?>" <?= $announcement['linkType'] === $value ? 'selected' : '' ?>><?= $label ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-8 mb-3 d-none" id="announcementLinkPageWrap">
+                            <label class="form-label" for="announcementLinkPage">Page</label>
+                            <select class="form-select" id="announcementLinkPage">
+                                <?php foreach ($admin['pages'] as $page): ?>
+                                    <option value="<?= (int) $page['id'] ?>" <?= (string) $announcement['linkPageId'] === (string) $page['id'] ? 'selected' : '' ?>><?= \htmlspecialchars(($page['title'] ?: $page['url']) . ' (/' . \trim((string) $page['url'], '/') . ')') ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-8 mb-3 d-none" id="announcementLinkUrlWrap">
+                            <label class="form-label" for="announcementLinkUrl">Address</label>
+                            <input type="text" class="form-control" id="announcementLinkUrl" maxlength="255" placeholder="https:// or /path" value="<?= \htmlspecialchars($announcement['linkUrl']) ?>">
+                        </div>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label" for="announcementButtonText">Button text (optional)</label>
+                        <input type="text" class="form-control" id="announcementButtonText" maxlength="50" value="<?= \htmlspecialchars($announcement['buttonText']) ?>">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="announcementEnabled" <?= $announcement['enabled'] ? 'checked' : '' ?>>
+                        <label class="form-check-label" for="announcementEnabled">Turned on</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100" id="announcementSaveButton">Save</button>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header"><h6 class="mb-0">Where it shows</h6></div>
+                <div class="card-body">
+                    <div class="mb-0">
+                        <label class="form-label" for="announcementSortOrder">Order</label>
+                        <input type="number" class="form-control" id="announcementSortOrder" min="0" value="<?= (int) $announcement['sortOrder'] ?>">
+                        <div class="form-text">Lower shows first.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header"><h6 class="mb-0">Schedule</h6></div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="announcementScheduleStart">Show from (optional)</label>
+                        <input type="date" class="form-control" id="announcementScheduleStart" value="<?= \htmlspecialchars($announcement['scheduleStart']) ?>">
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label" for="announcementScheduleEnd">Show until (optional)</label>
+                        <input type="date" class="form-control" id="announcementScheduleEnd" value="<?= \htmlspecialchars($announcement['scheduleEnd']) ?>">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script nonce="<?= $cspNonce ?? '' ?>">
+    window.OsmiumAnnouncementsConfig = {
+        basePath: adminBasePath,
+        editUrl: <?= \json_encode($adminUrl('announcements/edit/')) ?>
+    };
+</script>
+<script nonce="<?= $cspNonce ?? '' ?>">
+    initPresenceTracking(adminBasePath + 'announcements/action/', <?= (int) $announcement['id'] ?>, { formSelector: '#announcementForm' });
+</script>
+<script src="/assets/services/osmium-announcements/announcements-edit.js<?= $adminAssetVersion('/assets/services/osmium-announcements/announcements-edit.js') ?>"></script>

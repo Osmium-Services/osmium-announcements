@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Grid (card) layout for the Announcements list, rendered by Osmium\Modules\Admin\Core\ListViewGrid. Columns use the
+ * same vocabulary as lists/announcements.php but nothing is shared with it. The actions are a copy of the list's for now.
+ * Cards follow the server's display order.
+ */
+return [
+    'columns' => 3,
+    'title' => ['key' => 'title', 'type' => 'text', 'strong' => true],
+    'meta' => [
+        ['key' => 'statusBadge', 'type' => 'raw'],
+        ['key' => 'showFrom', 'type' => 'text', 'small' => true],
+        ['key' => 'showUntil', 'type' => 'text', 'small' => true],
+        ['key' => 'sortOrder', 'type' => 'text', 'small' => true],
+    ],
+    'actionsAt' => 'bottom-end',
+    'actions' => [
+        ['label' => 'Edit', 'icon' => 'bx-edit-alt', 'url' => '{edit_url}'],
+        [
+            'label' => 'Turn on',
+            'icon' => 'bx-show',
+            'action' => 'enable',
+            'visible' => fn(array $row, array $context): bool => !$row['enabled'],
+        ],
+        [
+            'label' => 'Turn off',
+            'icon' => 'bx-hide',
+            'action' => 'disable',
+            'visible' => fn(array $row, array $context): bool => (bool) $row['enabled'],
+        ],
+        [
+            'label' => 'Delete',
+            'icon' => 'bx-trash',
+            'action' => 'delete',
+            'confirm' => 'Delete this announcement? It can be restored from Deleted Announcements.',
+            'danger' => true,
+        ],
+    ],
+];
