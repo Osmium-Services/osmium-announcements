@@ -1,7 +1,7 @@
 {
     "id": "osmium-announcements",
     "name": "Osmium Announcements",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "Announcements such as holiday closing times: formatted text with an optional picture and button, shown between the dates you set",
     "category": "content",
     "author": {
