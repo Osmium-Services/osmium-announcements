@@ -55,7 +55,7 @@ class Announcements
 
     /**
      * @param array<string, mixed> $row
-     * @return array<string, mixed>
+     * @return array{title: string, body: string, image: ?string, buttonText: ?string, url: ?string}
      */
     private function present(array $row): array
     {

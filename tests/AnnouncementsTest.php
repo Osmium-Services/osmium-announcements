@@ -50,7 +50,9 @@ class AnnouncementsTest extends DatabaseTestCase
         $dir = $root . AnnouncementImage::DIR . 'christmas/';
 
         $this->assertSame('christmas/snow-scene', $name);
-        $this->assertSame(1200, \getimagesize($dir . 'snow-scene.jpg')[0]);
+        $size = \getimagesize($dir . 'snow-scene.jpg');
+        $this->assertIsArray($size);
+        $this->assertSame(1200, $size[0]);
         $this->assertFileExists($dir . 'snow-scene-list.jpg');
         $this->assertSame('/announcements/christmas/snow-scene', AnnouncementImage::path($name));
         $this->assertNull(AnnouncementImage::path('../x'));
