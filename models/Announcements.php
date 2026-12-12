@@ -53,6 +53,10 @@ class Announcements
         return $isSignedIn && !$isLocked;
     }
 
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
     private function present(array $row): array
     {
         return [
@@ -64,6 +68,9 @@ class Announcements
         ];
     }
 
+    /**
+     * @param array<string, mixed> $row
+     */
     private function url(array $row): ?string
     {
         if ($row['link_type'] === 'url') return $row['link_url'] ?: null;

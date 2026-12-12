@@ -65,7 +65,7 @@ class AnnouncementsController extends AdminController
         $this->setView('announcements/edit.phtml');
     }
 
-    public function action()
+    public function action(): void
     {
         \header('Content-Type: application/json');
 
@@ -127,6 +127,10 @@ class AnnouncementsController extends AdminController
         return $wasSaved;
     }
 
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
     private function createItem(array $input): array
     {
         $details = $this->validateDetails($input);
@@ -143,6 +147,10 @@ class AnnouncementsController extends AdminController
         return ['success' => true, 'id' => $newId];
     }
 
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
     private function updateItem(int $id, array $input): array
     {
         $details = $this->validateDetails($input);
@@ -161,6 +169,9 @@ class AnnouncementsController extends AdminController
         return ['success' => true, 'id' => $id];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function setEnabled(int $id, bool $enabled): array
     {
         $model = new Announcement($this->osmium->dataSource);
@@ -173,6 +184,9 @@ class AnnouncementsController extends AdminController
         return ['success' => true, 'id' => $id];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function deleteItem(int $id): array
     {
         $model = new Announcement($this->osmium->dataSource);
@@ -185,6 +199,9 @@ class AnnouncementsController extends AdminController
         return ['success' => true, 'id' => $id];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function restoreItem(int $id): array
     {
         $model = new Announcement($this->osmium->dataSource);
@@ -197,6 +214,9 @@ class AnnouncementsController extends AdminController
         return ['success' => true, 'id' => $id];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function permanentlyDelete(int $id): array
     {
         $notAdmin = !$this->isAdmin();
@@ -213,6 +233,9 @@ class AnnouncementsController extends AdminController
         return ['success' => true, 'id' => $id];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function purgeDeleted(): array
     {
         $notAdmin = !$this->isAdmin();
@@ -230,6 +253,7 @@ class AnnouncementsController extends AdminController
     }
 
     /**
+     * @param array<string, mixed> $input
      * @return array{title: string, body: string, buttonText: ?string, linkType: string, linkPageId: ?int, linkUrl: ?string, enabled: bool, sortOrder: int, scheduleStart: ?string, scheduleEnd: ?string}
      */
     private function validateDetails(array $input): array
@@ -264,6 +288,7 @@ class AnnouncementsController extends AdminController
     }
 
     /**
+     * @param array<string, mixed> $input
      * @return array{type: string, pageId: ?int, url: ?string}
      */
     private function validateLink(array $input): array
@@ -293,6 +318,7 @@ class AnnouncementsController extends AdminController
     }
 
     /**
+     * @param array<string, mixed> $input
      * @return array{start: ?string, end: ?string}
      */
     private function validateDates(array $input): array
@@ -310,7 +336,13 @@ class AnnouncementsController extends AdminController
         return ['start' => $start, 'end' => $end];
     }
 
-    /** A new picture replaces the saved one; "remove_image" takes it away; otherwise it stays */
+    /**
+     * A new picture replaces the saved one; "remove_image" takes it away; otherwise it stays
+     *
+     * @param array<string, mixed> $existing
+     * @param array<string, mixed> $input
+     * @param array<string, mixed>|null $upload
+     */
     private function changePicture(array $existing, ?array $upload, array $input, string $title, Announcement $model): void
     {
         $removes = !empty($input['remove_image']);
@@ -363,6 +395,10 @@ class AnnouncementsController extends AdminController
         return (string) $_SERVER['DOCUMENT_ROOT'];
     }
 
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
     private function formatItem(array $row, string $today, int $showingId): array
     {
         $label = $row['enabled']
@@ -406,6 +442,10 @@ class AnnouncementsController extends AdminController
         return $date ? \date('d M Y', \strtotime($date)) : '';
     }
 
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
     private function formatRecentItem(array $row): array
     {
         $changed = \max((string) ($row['updated_at'] ?? ''), (string) ($row['deleted_at'] ?? ''), (string) $row['created_at']);
@@ -420,6 +460,10 @@ class AnnouncementsController extends AdminController
         ];
     }
 
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
     private function formatDeletedItem(array $row): array
     {
         return [

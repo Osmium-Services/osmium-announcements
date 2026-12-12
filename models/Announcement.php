@@ -19,40 +19,65 @@ class Announcement extends Model
         parent::__construct(database: $database, tableName: 'announcements');
     }
 
-    /** Every live (not binned) announcement in display order, with the linked page's url */
+    /**
+     * Every live (not binned) announcement in display order, with the linked page's url
+     *
+     * @return list<array<string, mixed>>
+     */
     public function listAll(): array
     {
         return $this->rows('announcement-list-all.sql');
     }
 
-    /** Enabled announcements in display order: the public list before the schedule is applied */
+    /**
+     * Enabled announcements in display order: the public list before the schedule is applied
+     *
+     * @return list<array<string, mixed>>
+     */
     public function listEnabled(): array
     {
         return $this->rows('announcement-list-enabled.sql');
     }
 
-    /** Pages an announcement can link to: id, url, title */
+    /**
+     * Pages an announcement can link to: id, url, title
+     *
+     * @return list<array<string, mixed>>
+     */
     public function listPages(): array
     {
         return $this->rows('announcement-list-pages.sql');
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function listRecent(): array
     {
         return $this->rows('announcement-list-recent.sql');
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function listDeleted(): array
     {
         return $this->rows('announcement-list-deleted.sql');
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getById(int $id): ?array
     {
         return $this->one(file: 'announcement-get-by-id.sql', id: $id);
     }
 
-    /** Like getById() but also finds binned announcements, for restore and permanent delete */
+    /**
+     * Like getById() but also finds binned announcements, for restore and permanent delete
+     *
+     * @return array<string, mixed>|null
+     */
     public function getAnyById(int $id): ?array
     {
         return $this->one(file: 'announcement-get-any.sql', id: $id);
@@ -121,6 +146,9 @@ class Announcement extends Model
         return $this->database->rowCount();
     }
 
+    /**
+     * @param array<string, mixed> $details
+     */
     private function bindDetails(array $details): void
     {
         $this->database->bind(param: ':title', value: $details['title']);
@@ -135,6 +163,9 @@ class Announcement extends Model
         $this->database->bind(param: ':schedule_end', value: $details['scheduleEnd']);
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function rows(string $file): array
     {
         $this->database->query($this->loadSqlFile($file));
@@ -142,6 +173,9 @@ class Announcement extends Model
         return $this->database->resultset();
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     private function one(string $file, int $id): ?array
     {
         $this->database->query($this->loadSqlFile($file));

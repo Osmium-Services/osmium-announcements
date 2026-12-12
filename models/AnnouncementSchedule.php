@@ -18,7 +18,12 @@ class AnnouncementSchedule
         return $started && $notEnded;
     }
 
-    /** The one announcement that shows: the first live one of rows already in display order */
+    /**
+     * The one announcement that shows: the first live one of rows already in display order
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return array<string, mixed>|null
+     */
     public static function firstLive(array $rows, string $today): ?array
     {
         foreach ($rows as $row) {
@@ -29,7 +34,12 @@ class AnnouncementSchedule
         return null;
     }
 
-    /** The one not yet started that starts soonest (display order settles a tie), of rows already in display order */
+    /**
+     * The one not yet started that starts soonest (display order settles a tie), of rows already in display order
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return array<string, mixed>|null
+     */
     public static function nextUpcoming(array $rows, string $today): ?array
     {
         $next = null;
