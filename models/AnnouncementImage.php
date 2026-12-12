@@ -79,7 +79,7 @@ class AnnouncementImage
     /** Deletes every copy of a picture, then its folders when that leaves them empty */
     public static function remove(?string $name, string $root): void
     {
-        $unusable = !self::isValidName($name);
+        $unusable = $name === null || !self::isValidName($name);
         if ($unusable) return;
 
         $dir = $root . self::DIR . \dirname($name) . '/';

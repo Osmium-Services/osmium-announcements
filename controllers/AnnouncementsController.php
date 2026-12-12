@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Osmium\Services\OsmiumAnnouncements\Controllers;
 
+use Osmium\Core\Library\OsmiumPDO;
 use Osmium\Modules\Admin\Core\AdminController;
 use Osmium\Modules\Admin\Services\OsmiumAdmin;
 use Osmium\Services\OsmiumAnnouncements\Models\Announcement;
@@ -29,7 +30,7 @@ class AnnouncementsController extends AdminController
 
     public function index(): void
     {
-        $model = new Announcement($this->osmium->dataSource);
+        $model = new Announcement($this->database());
         $today = \date('Y-m-d');
 
         $this->data['admin']['isAdmin'] = $this->isAdmin();
@@ -47,18 +48,22 @@ class AnnouncementsController extends AdminController
     public function add(): void
     {
         $this->osmium->clearStashedQuerystring();
-        $this->prepareFormData(model: new Announcement($this->osmium->dataSource), item: null);
+        $this->prepareFormData(model: new Announcement($this->database()), item: null);
         $this->setView('announcements/add.phtml');
     }
 
     public function edit(): void
     {
-        $model = new Announcement($this->osmium->dataSource);
+        $model = new Announcement($this->database());
 
         $id = (int) $this->osmium->getStashedParam(key: 'id', default: 0); // Core moves query params out of $_GET
         $this->osmium->clearStashedQuerystring();
         $row = $id ? $model->getById($id) : null;
-        if (!$row) $this->redirect('announcements/');
+        if (!$row) {
+            $this->redirect('announcements/');
+
+            return;
+        }
 
         $this->openRecord(recordType: self::RECORD_TYPE, recordId: $id);
         $this->prepareFormData(model: $model, item: $this->formatItem(row: $row, today: \date('Y-m-d'), showingId: 0));
@@ -135,7 +140,7 @@ class AnnouncementsController extends AdminController
     {
         $details = $this->validateDetails($input);
         $upload = $this->validateUpload();
-        $model = new Announcement($this->osmium->dataSource);
+        $model = new Announcement($this->database());
 
         $imageName = $upload === null ? null : $this->savePicture(upload: $upload, title: $details['title']);
         $newId = $model->create($details);
@@ -155,7 +160,7 @@ class AnnouncementsController extends AdminController
     {
         $details = $this->validateDetails($input);
         $upload = $this->validateUpload();
-        $model = new Announcement($this->osmium->dataSource);
+        $model = new Announcement($this->database());
 
         $existing = $model->getById($id);
         if (!$existing) throw new \InvalidArgumentException('Announcement not found');
@@ -174,7 +179,7 @@ class AnnouncementsController extends AdminController
      */
     private function setEnabled(int $id, bool $enabled): array
     {
-        $model = new Announcement($this->osmium->dataSource);
+        $model = new Announcement($this->database());
         $item = $model->getById($id);
         if (!$item) throw new \InvalidArgumentException('Announcement not found');
 
@@ -189,7 +194,7 @@ class AnnouncementsController extends AdminController
      */
     private function deleteItem(int $id): array
     {
-        $model = new Announcement($this->osmium->dataSource);
+        $model = new Announcement($this->database());
         $item = $model->getById($id);
         if (!$item) throw new \InvalidArgumentException('Announcement not found');
 
@@ -204,7 +209,7 @@ class AnnouncementsController extends AdminController
      */
     private function restoreItem(int $id): array
     {
-        $model = new Announcement($this->osmium->dataSource);
+        $model = new Announcement($this->database());
         $item = $model->getAnyById($id);
         if (!$item) throw new \InvalidArgumentException('Announcement not found');
 
@@ -222,7 +227,7 @@ class AnnouncementsController extends AdminController
         $notAdmin = !$this->isAdmin();
         if ($notAdmin) throw new \Exception('Unauthorized');
 
-        $model = new Announcement($this->osmium->dataSource);
+        $model = new Announcement($this->database());
         $item = $model->getAnyById($id);
         if (!$item) throw new \InvalidArgumentException('Announcement not found');
 
@@ -241,7 +246,7 @@ class AnnouncementsController extends AdminController
         $notAdmin = !$this->isAdmin();
         if ($notAdmin) throw new \Exception('Unauthorized');
 
-        $model = new Announcement($this->osmium->dataSource);
+        $model = new Announcement($this->database());
         foreach ($model->listDeleted() as $item) {
             AnnouncementImage::remove(name: $item['image_name'], root: $this->root());
         }
@@ -299,7 +304,7 @@ class AnnouncementsController extends AdminController
 
         if ($type === 'page') {
             $pageId = (int) ($input['link_page_id'] ?? 0);
-            $pageIds = \array_map('intval', \array_column((new Announcement($this->osmium->dataSource))->listPages(), 'id'));
+            $pageIds = \array_map('intval', \array_column((new Announcement($this->database()))->listPages(), 'id'));
             $pageMissing = !\in_array($pageId, $pageIds, true);
             if ($pageMissing) throw new \InvalidArgumentException('Choose a page to link to');
 
@@ -493,5 +498,14 @@ class AnnouncementsController extends AdminController
             recordType: self::RECORD_TYPE,
             recordId: $id,
         );
+    }
+
+    private function database(): OsmiumPDO
+    {
+        $database = $this->osmium->dataSource;
+        $isMissing = $database === null;
+        if ($isMissing) throw new \LogicException('The database is not connected');
+
+        return $database;
     }
 }

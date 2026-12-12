@@ -75,7 +75,9 @@ class AnnouncementsTest extends DatabaseTestCase
             ['id' => 3, 'schedule_start' => '2026-12-10', 'schedule_end' => null],
         ];
 
-        $this->assertSame(3, AnnouncementSchedule::nextUpcoming($rows, '2026-12-04')['id']);
+        $next = AnnouncementSchedule::nextUpcoming($rows, '2026-12-04');
+        $this->assertNotNull($next);
+        $this->assertSame(3, $next['id']);
         $this->assertNull(AnnouncementSchedule::nextUpcoming($rows, '2027-04-01'));
     }
 
@@ -91,7 +93,9 @@ class AnnouncementsTest extends DatabaseTestCase
         $row = static fn(string $title, ?string $start, ?string $end): array => ['title' => $title, 'schedule_start' => $start, 'schedule_end' => $end];
         $rows = [$row('Ended', null, '2030-01-01'), $row('First', null, null), $row('Second', null, null)];
 
-        $this->assertSame('First', AnnouncementSchedule::firstLive(rows: $rows, today: '2030-06-01')['title']);
+        $first = AnnouncementSchedule::firstLive(rows: $rows, today: '2030-06-01');
+        $this->assertNotNull($first);
+        $this->assertSame('First', $first['title']);
         $this->assertNull(AnnouncementSchedule::firstLive(rows: [$rows[0]], today: '2030-06-01'));
     }
 
@@ -106,6 +110,7 @@ class AnnouncementsTest extends DatabaseTestCase
         AnnouncementAdminBar::forgetShown();
         $current = (new Announcements($this->db))->current(today: '2030-06-01');
 
+        $this->assertNotNull($current);
         $this->assertSame('Winner', $current['title']);
         $this->assertSame('/contact-us/', $current['url']);
         $this->assertTrue(AnnouncementAdminBar::wasShown());
